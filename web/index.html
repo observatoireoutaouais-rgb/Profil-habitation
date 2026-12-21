@@ -936,6 +936,21 @@ function postEmbedHeight(){
   window._lastEmbedH=h;
   window.parent.postMessage({type:'ph-embed-size',height:h},'*');
 }
+// Les graphiques fixent leur viewBox à la largeur mesurée au premier rendu. Si l'iframe est
+// cachée ou étroite à ce moment (ex. dans un accordéon fermé sur la page hôte), le graphique
+// est ensuite étiré et le texte grossit. On redessine donc quand la largeur change vraiment.
+function setupRedrawOnWidthChange(){
+  let lastW=document.documentElement.clientWidth, timer=null;
+  const check=()=>{
+    clearTimeout(timer);
+    timer=setTimeout(()=>{
+      const w=document.documentElement.clientWidth;
+      if(w>50 && Math.abs(w-lastW)>=20){ lastW=w; render(); postEmbedHeight(); }
+    },150);
+  };
+  window.addEventListener('resize',check);
+  if(window.ResizeObserver){ try{ new ResizeObserver(check).observe(document.documentElement); }catch(e){} }
+}
 function setupEmbedAutoResize(){
   if(!currentEmbedId||window.parent===window) return;
   const fire=()=>postEmbedHeight();
@@ -2263,6 +2278,7 @@ function renderCibles(content,mrcLabel){
     document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active', b.dataset.tab===currentTab));
     if(currentEmbedId) applyEmbedMode();
     render();
+    setupRedrawOnWidthChange();
     if(currentEmbedId) setupEmbedAutoResize();
   }catch(e){
     document.getElementById('content').innerHTML=`<div class="loading">⚠ Erreur de chargement des données.<br><small>${e.message}</small></div>`;
